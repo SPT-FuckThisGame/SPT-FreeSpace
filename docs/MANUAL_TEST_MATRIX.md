@@ -1,6 +1,6 @@
 # SPT-FreeSpace Manual Test Matrix
 
-Current target: SPT **4.1.x** / EFT **0.16.9.40743**, FreeSpace **1.2.0**.
+Current target: SPT **4.1.x** / EFT **0.16.9.40743**, FreeSpace **1.2.1**.
 Automated baseline: SPT **4.1.6**. All A–H checks remain pending for the
 migrated package; earlier 4.0 evidence does not validate this version.
 
@@ -14,7 +14,7 @@ For the 1.2.0 corner option, also prioritize A10–A14 and F10 in both
 `TopLeft` and `TopRight`. Automated placement tests do not validate live native
 glyph bounds, indicator visibility, or UI-scale transformations.
 
-Return the successful `SPT-FreeSpace 1.2.0 loaded for SPT ... / EFT
+Return the successful `SPT-FreeSpace 1.2.1 loaded for SPT ... / EFT
 0.16.9.40743` and `Resolved item-view bind hook` log lines, any FreeSpace
 warnings/errors, and the failed matrix IDs with screenshots if applicable.
 

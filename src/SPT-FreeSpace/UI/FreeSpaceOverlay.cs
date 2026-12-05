@@ -20,6 +20,7 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
     private readonly Vector3[] _corners = new Vector3[4];
     private readonly List<Graphic> _graphics = new List<Graphic>();
     private readonly List<OverlayBounds> _obstacles = new List<OverlayBounds>();
+    private readonly List<Graphic> _obstacleSources = new List<Graphic>();
     private GridItemView? _view;
     private CompoundItem? _container;
     private ItemController? _bindController;
@@ -28,6 +29,7 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
     private CapacityDisplayMode? _lastDisplayMode;
     private bool _bindingStale;
     private bool _placementBlocked;
+    private float _lastLoggedTop = float.NaN;
 
     internal void Initialize(
         TextMeshProUGUI label,
@@ -170,9 +172,11 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
         _lastDisplayMode = null;
         _bindingStale = false;
         _placementBlocked = false;
+        _lastLoggedTop = float.NaN;
 
         _graphics.Clear();
         _obstacles.Clear();
+        _obstacleSources.Clear();
         HideLabel();
     }
 
@@ -249,11 +253,10 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
             if (!_placementBlocked)
             {
                 _placementBlocked = true;
+                _lastLoggedTop = float.NaN;
                 if (DebugEnabled)
                 {
-                    Plugin.Log.LogInfo(
-                        $"Item {_container?.Id ?? "null"}: no clear space for the counter " +
-                        $"(tile {tile.width:F0}x{tile.height:F0}, {_obstacles.Count} obstacles).");
+                    LogObstacles("no clear space for the counter", tile);
                 }
             }
 
@@ -261,6 +264,11 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
         }
 
         _placementBlocked = false;
+        if (DebugEnabled && !Mathf.Approximately(placement.Top, _lastLoggedTop))
+        {
+            _lastLoggedTop = placement.Top;
+            LogObstacles($"counter at top {placement.Top:F1}", tile);
+        }
 
         bool right = corner == CounterCorner.TopRight;
         var rectTransform = (RectTransform)transform;
@@ -278,10 +286,13 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
     private void CollectObstacles(Rect tile)
     {
         _obstacles.Clear();
+        _obstacleSources.Clear();
         _view!.GetComponentsInChildren(false, _graphics);
         foreach (Graphic graphic in _graphics)
         {
-            if (graphic == _label || !IsVisible(graphic))
+            // TMP fallback-font sub-meshes stretch over their parent text's whole
+            // rect; the parent's glyph bounds already include their characters.
+            if (graphic == _label || graphic is TMP_SubMeshUI || !IsVisible(graphic))
             {
                 continue;
             }
@@ -302,10 +313,17 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
                     continue;
                 }
 
-                // Use the rendered glyph bounds, not a potentially tile-sized
-                // text rectangle. Until TMP has laid out new text, reserve its rect.
+                // Use the rendered glyph bounds, not a potentially tile-sized text
+                // rectangle. Text changed since the last canvas rebuild (EFT or other
+                // mods rewrite item names) has stale bounds; lay it out now instead of
+                // reserving its full-width rect, which pushed counters down a line.
+                if (text.havePropertiesChanged)
+                {
+                    text.ForceMeshUpdate();
+                }
+
                 Bounds textBounds = text.textBounds;
-                if (!text.havePropertiesChanged && textBounds.size.x > 0f && textBounds.size.y > 0f)
+                if (textBounds.size.x > 0f && textBounds.size.y > 0f)
                 {
                     Vector3 min = textBounds.min;
                     Vector3 max = textBounds.max;
@@ -340,10 +358,31 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
             }
 
             _obstacles.Add(bounds);
+            _obstacleSources.Add(graphic);
         }
 
         // Do not retain graphics belonging to a previous pooled binding.
         _graphics.Clear();
+    }
+
+    /// <summary>
+    /// Debug-only: logs the chosen counter position and every obstacle with its
+    /// source graphic, so displaced or hidden counters can be traced to native UI.
+    /// </summary>
+    private void LogObstacles(string outcome, Rect tile)
+    {
+        var builder = new System.Text.StringBuilder();
+        builder.Append($"Item {_container?.Id ?? "null"}: {outcome} ");
+        builder.Append($"(tile {tile.width:F0}x{tile.height:F0}); obstacles:");
+        for (int index = 0; index < _obstacles.Count; index++)
+        {
+            OverlayBounds bounds = _obstacles[index];
+            Graphic source = _obstacleSources[index];
+            builder.Append($" [{(source == null ? "destroyed" : source.name)} ");
+            builder.Append($"{bounds.Left:F1},{bounds.Top:F1} {bounds.Width:F1}x{bounds.Height:F1}]");
+        }
+
+        Plugin.Log.LogInfo(builder.ToString());
     }
 
     private OverlayBounds GetTileBounds(Rect tile)

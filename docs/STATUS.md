@@ -4,8 +4,19 @@
 
 - SPT: 4.1.x (automated baseline 4.1.6)
 - EFT executable file version: 0.16.9.40743
-- FreeSpace: 1.2.0
-- State: migration implemented and packaged; 1.2.0 installed locally; live-game acceptance pending. Not published.
+- FreeSpace: 1.2.1
+- State: 1.2.1 released as stable; installed locally and confirmed in-game for the placement fixes below.
+
+## 1.2.1 — Counter placement fixes (2026-12-05)
+
+- Wishlisted items hid their counter: EFT's `WishlistBorders` are four 1 px
+  edge images; obstacles 3 px or thinner are now ignored as outline strokes.
+- Counters dropped one line on slot tiles and after scrolling: stale TMP glyph
+  bounds reserved the full caption row (now `ForceMeshUpdate` when dirty), and
+  `TMP_SubMeshUI` fallback-font children (e.g. a ★ in the name) were treated as
+  caption-wide images (now skipped; the parent text's bounds cover them).
+- Debug logging lists each obstacle (name, bounds) when a counter moves or hides.
+- Build 0 warnings/0 errors; tests 74/74. Confirmed in-game by the user.
 
 ## 1.2.0 — Counter corner option; counters missing on random containers per stash open (2026-12-03)
 

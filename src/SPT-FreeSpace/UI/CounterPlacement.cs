@@ -36,6 +36,12 @@ internal static class CounterPlacement
     internal const float Clearance = 2f;
     internal const float LabelHeight = 16f;
 
+    /// <summary>
+    /// Obstacles this thin in either dimension are outline strokes (e.g. EFT's
+    /// wishlist border edges), not content; the counter may sit over them.
+    /// </summary>
+    internal const float HairlineThickness = 3f;
+
     internal static bool TryPlace(
         float tileWidth,
         float tileHeight,
@@ -69,6 +75,8 @@ internal static class CounterPlacement
             {
                 OverlayBounds obstacle = obstacles[index];
                 if (!obstacle.IsValid ||
+                    obstacle.Width <= HairlineThickness ||
+                    obstacle.Height <= HairlineThickness ||
                     left >= obstacle.Right + Clearance ||
                     left + width <= obstacle.Left - Clearance ||
                     top >= obstacle.Bottom + Clearance ||

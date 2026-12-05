@@ -5,7 +5,7 @@ SPT-FreeSpace is a small client-only inventory UI mod for:
 - SPT `4.1.x`
 - EFT executable file version `0.16.9.40743`
 
-Version `1.2.0` is built and automatically validated against SPT `4.1.6`.
+Version `1.2.1` is built and automatically validated against SPT `4.1.6`.
 Other 4.1 patch versions are permitted by the version policy but have not been
 individually tested. Live-game validation of this migration is pending.
 
@@ -162,7 +162,7 @@ With a matching target installation available:
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 `
   -SptPath 'D:\Tarkov-SPT-4.1' `
-  -Version '1.2.0'
+  -Version '1.2.1'
 ```
 
 The script validates the target versions, builds with project warnings treated
@@ -171,7 +171,7 @@ its one-file layout, and writes a SHA-256 sidecar.
 
 ## Release versions
 
-The release script's `-Version` argument (default `1.2.0`) accepts a three-part
+The release script's `-Version` argument (default `1.2.1`) accepts a three-part
 version such as `1.2.3` and sets the BepInEx metadata, managed assembly/file
 versions, and ZIP filename. This checkout has no GitHub release workflow;
 tagging alone does not build or publish a release. Proprietary EFT and SPT

@@ -22,6 +22,24 @@ internal sealed class CounterPlacementTests
         });
     }
 
+    [TestCase(CounterCorner.TopLeft, 3f)]
+    [TestCase(CounterCorner.TopRight, 3f)]
+    public void WishlistOutlineEdgesDoNotBlockSmallTile(CounterCorner corner, float expectedTop)
+    {
+        // 64x64 tile with EFT's four 1 px wishlist border edges inset by 1 px.
+        var obstacles = new[]
+        {
+            new OverlayBounds(1f, 1f, 1f, 62f),
+            new OverlayBounds(1f, 1f, 62f, 1f),
+            new OverlayBounds(62f, 1f, 1f, 62f),
+            new OverlayBounds(1f, 62f, 62f, 1f)
+        };
+
+        Assert.That(CounterPlacement.TryPlace(
+            64f, 64f, 22f, corner, obstacles, out OverlayBounds result), Is.True);
+        Assert.That(result.Top, Is.EqualTo(expectedTop));
+    }
+
     [TestCase(CounterCorner.TopLeft)]
     [TestCase(CounterCorner.TopRight)]
     public void FullWidthTagMovesCounterBelowItsActualBottom(CounterCorner corner)
