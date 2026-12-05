@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
 using SPTFreeSpace.Capacity;
@@ -16,13 +17,17 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
     private TextMeshProUGUI _label = null!;
     private TextMeshProUGUI? _tagLabel;
     private Image? _tagBackground;
-    private readonly Vector3[] _tagCorners = new Vector3[4];
+    private readonly Vector3[] _corners = new Vector3[4];
+    private readonly List<Graphic> _graphics = new List<Graphic>();
+    private readonly List<OverlayBounds> _obstacles = new List<OverlayBounds>();
     private GridItemView? _view;
     private CompoundItem? _container;
     private ItemController? _bindController;
     private IItemOwner? _bindOwner;
     private CapacityResult? _lastResult;
     private CapacityDisplayMode? _lastDisplayMode;
+    private bool _bindingStale;
+    private bool _placementBlocked;
 
     internal void Initialize(
         TextMeshProUGUI label,
@@ -59,6 +64,13 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
         transform.SetAsLastSibling();
         UpdateLayout();
         Plugin.RefreshService?.Register(this);
+
+        if (DebugEnabled)
+        {
+            Plugin.Log.LogInfo(
+                $"Bind item {container.Id} to view {view.GetInstanceID()} " +
+                $"(view active {view.gameObject.activeInHierarchy}).");
+        }
     }
 
     internal void Refresh(
@@ -69,8 +81,39 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
         {
             if (!IsCurrentBindingLive())
             {
-                HideAndClear();
+                if (_view == null)
+                {
+                    HideAndClear();
+                    return;
+                }
+
+                // A failed check while the tile still exists can be transient (EFT
+                // reuses or re-shows tiles around the bind postfix). Dropping the
+                // registration here left counters blank until the next rebind, so
+                // hide, keep the binding, and re-check on the next refresh.
+                if (!_bindingStale)
+                {
+                    _bindingStale = true;
+                    if (DebugEnabled)
+                    {
+                        Plugin.Log.LogInfo(
+                            $"Item {_container?.Id ?? "null"} on view {_view.GetInstanceID()} " +
+                            $"is not live: {DescribeBindingFailure()}.");
+                    }
+                }
+
+                HideLabelAndInvalidate();
                 return;
+            }
+
+            if (_bindingStale)
+            {
+                _bindingStale = false;
+                if (DebugEnabled)
+                {
+                    Plugin.Log.LogInfo(
+                        $"Item {_container!.Id} on view {_view!.GetInstanceID()} is live again.");
+                }
             }
 
             if (!Plugin.Settings.Enabled.Value)
@@ -125,7 +168,11 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
         _bindOwner = null;
         _lastResult = null;
         _lastDisplayMode = null;
+        _bindingStale = false;
+        _placementBlocked = false;
 
+        _graphics.Clear();
+        _obstacles.Clear();
         HideLabel();
     }
 
@@ -158,6 +205,30 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
                PlayerOwnership.IsPlayerOwned(_bindController, _bindOwner);
     }
 
+    private string DescribeBindingFailure()
+    {
+        if (!_view!.gameObject.activeInHierarchy)
+        {
+            return "view inactive";
+        }
+
+        if (_container == null)
+        {
+            return "no container";
+        }
+
+        if (!ReferenceEquals(_view.Item, _container))
+        {
+            return $"view shows item {_view.Item?.Id ?? "null"}";
+        }
+
+        return ItemGridAdapter.HasGridCapacity(_container)
+            ? "ownership changed"
+            : "container has no grid capacity";
+    }
+
+    private static bool DebugEnabled => Plugin.Settings.DebugLogging.Value;
+
     private void UpdateLayout()
     {
         if (_view == null)
@@ -165,54 +236,139 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
             return;
         }
 
+        Rect tile = _view.RectTransform.rect;
+        CollectObstacles(tile);
+        CounterCorner corner = Plugin.Settings.CounterCorner.Value;
+        float preferredWidth = _label.GetPreferredValues(_label.text).x + 1f;
+        if (!CounterPlacement.TryPlace(
+                tile.width, tile.height, preferredWidth, corner, _obstacles,
+                out OverlayBounds placement))
+        {
+            // Never force the counter over native UI when a small tile is full.
+            _label.enabled = false;
+            if (!_placementBlocked)
+            {
+                _placementBlocked = true;
+                if (DebugEnabled)
+                {
+                    Plugin.Log.LogInfo(
+                        $"Item {_container?.Id ?? "null"}: no clear space for the counter " +
+                        $"(tile {tile.width:F0}x{tile.height:F0}, {_obstacles.Count} obstacles).");
+                }
+            }
+
+            return;
+        }
+
+        _placementBlocked = false;
+
+        bool right = corner == CounterCorner.TopRight;
         var rectTransform = (RectTransform)transform;
-        float width = Mathf.Max(18f, _view.RectTransform.rect.width - 6f);
-        float topOffset = GetTopOffset();
-
-        if (!Mathf.Approximately(rectTransform.sizeDelta.x, width) ||
-            !Mathf.Approximately(rectTransform.sizeDelta.y, 16f))
-        {
-            rectTransform.sizeDelta = new Vector2(width, 16f);
-        }
-
-        var position = new Vector2(3f, topOffset);
-        if (rectTransform.anchoredPosition != position)
-        {
-            rectTransform.anchoredPosition = position;
-        }
+        var anchor = new Vector2(right ? 1f : 0f, 1f);
+        rectTransform.anchorMin = anchor;
+        rectTransform.anchorMax = anchor;
+        rectTransform.pivot = anchor;
+        rectTransform.sizeDelta = new Vector2(placement.Width, placement.Height);
+        rectTransform.anchoredPosition = new Vector2(
+            right ? -CounterPlacement.Inset : CounterPlacement.Inset,
+            -placement.Top);
+        _label.alignment = right ? TextAlignmentOptions.TopRight : TextAlignmentOptions.TopLeft;
     }
 
-    private float GetTopOffset()
+    private void CollectObstacles(Rect tile)
     {
-        if (_tagLabel == null ||
-            _tagBackground == null ||
-            !_tagLabel.enabled ||
-            !_tagLabel.gameObject.activeInHierarchy ||
-            !_tagBackground.enabled ||
-            !_tagBackground.gameObject.activeInHierarchy ||
-            string.IsNullOrWhiteSpace(_tagLabel.text))
+        _obstacles.Clear();
+        _view!.GetComponentsInChildren(false, _graphics);
+        foreach (Graphic graphic in _graphics)
         {
-            return -3f;
+            if (graphic == _label || !IsVisible(graphic))
+            {
+                continue;
+            }
+
+            bool tagBackground = graphic == _tagBackground;
+            if (tagBackground &&
+                (_tagLabel == null || !IsVisible(_tagLabel) ||
+                 string.IsNullOrWhiteSpace(_tagLabel.text)))
+            {
+                continue;
+            }
+
+            OverlayBounds bounds;
+            if (graphic is TMP_Text text)
+            {
+                if (string.IsNullOrWhiteSpace(text.text))
+                {
+                    continue;
+                }
+
+                // Use the rendered glyph bounds, not a potentially tile-sized
+                // text rectangle. Until TMP has laid out new text, reserve its rect.
+                Bounds textBounds = text.textBounds;
+                if (!text.havePropertiesChanged && textBounds.size.x > 0f && textBounds.size.y > 0f)
+                {
+                    Vector3 min = textBounds.min;
+                    Vector3 max = textBounds.max;
+                    _corners[0] = text.transform.TransformPoint(new Vector3(min.x, min.y, 0f));
+                    _corners[1] = text.transform.TransformPoint(new Vector3(min.x, max.y, 0f));
+                    _corners[2] = text.transform.TransformPoint(new Vector3(max.x, max.y, 0f));
+                    _corners[3] = text.transform.TransformPoint(new Vector3(max.x, min.y, 0f));
+                }
+                else
+                {
+                    graphic.rectTransform.GetWorldCorners(_corners);
+                }
+
+                bounds = GetTileBounds(tile);
+            }
+            else
+            {
+                if (graphic is Text legacyText && string.IsNullOrWhiteSpace(legacyText.text))
+                {
+                    continue;
+                }
+
+                graphic.rectTransform.GetWorldCorners(_corners);
+                bounds = GetTileBounds(tile);
+                // Large graphics are tile backgrounds/item art, not corner
+                // indicators. Text and the native tag strip are always reserved.
+                if (!tagBackground && graphic is not Text &&
+                    bounds.Width > tile.width * 0.5f && bounds.Height > tile.height * 0.5f)
+                {
+                    continue;
+                }
+            }
+
+            _obstacles.Add(bounds);
         }
 
-        RectTransform viewRect = _view!.RectTransform;
-        _tagBackground.rectTransform.GetWorldCorners(_tagCorners);
+        // Do not retain graphics belonging to a previous pooled binding.
+        _graphics.Clear();
+    }
 
+    private OverlayBounds GetTileBounds(Rect tile)
+    {
+        float left = float.PositiveInfinity;
+        float right = float.NegativeInfinity;
         float bottom = float.PositiveInfinity;
-        foreach (Vector3 corner in _tagCorners)
+        float top = float.NegativeInfinity;
+        foreach (Vector3 corner in _corners)
         {
-            float localY = viewRect.InverseTransformPoint(corner).y;
-            bottom = Mathf.Min(bottom, localY);
+            Vector3 local = _view!.RectTransform.InverseTransformPoint(corner);
+            left = Mathf.Min(left, local.x);
+            right = Mathf.Max(right, local.x);
+            bottom = Mathf.Min(bottom, local.y);
+            top = Mathf.Max(top, local.y);
         }
 
-        if (float.IsNaN(bottom) || float.IsInfinity(bottom))
-        {
-            return -3f;
-        }
+        return new OverlayBounds(left - tile.xMin, tile.yMax - top, right - left, top - bottom);
+    }
 
-        float rawOffset = bottom - viewRect.rect.yMax - 2f;
-        float lowestVisibleOffset = -Mathf.Max(3f, viewRect.rect.height - 16f);
-        return Mathf.Clamp(rawOffset, lowestVisibleOffset, -3f);
+    private static bool IsVisible(Graphic graphic)
+    {
+        return graphic.enabled && graphic.gameObject.activeInHierarchy &&
+               graphic.color.a > 0f && graphic.canvasRenderer.GetAlpha() > 0f &&
+               !graphic.canvasRenderer.cull;
     }
 
     private void ApplyColor(CapacityResult result)
@@ -232,6 +388,10 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
         // Temporary pool deactivation is not an unbind. Hide immediately, but let
         // the central service retain this binding until rebind or destruction.
         HideLabelAndInvalidate();
+        if (_container != null && DebugEnabled)
+        {
+            Plugin.Log.LogInfo($"Overlay for item {_container.Id} disabled.");
+        }
     }
 
     private void OnEnable()
@@ -239,6 +399,12 @@ internal sealed class FreeSpaceOverlay : MonoBehaviour
         if (_view != null && _container != null)
         {
             Plugin.RefreshService?.Register(this);
+            if (DebugEnabled)
+            {
+                Plugin.Log.LogInfo(
+                    $"Overlay for item {_container.Id} enabled (view item " +
+                    $"{_view.Item?.Id ?? "null"}).");
+            }
         }
     }
 

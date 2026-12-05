@@ -1,6 +1,6 @@
 # SPT-FreeSpace Manual Test Matrix
 
-Current target: SPT **4.1.x** / EFT **0.16.9.40743**, FreeSpace **1.1.1**.
+Current target: SPT **4.1.x** / EFT **0.16.9.40743**, FreeSpace **1.2.0**.
 Automated baseline: SPT **4.1.6**. All A–H checks remain pending for the
 migrated package; earlier 4.0 evidence does not validate this version.
 
@@ -10,7 +10,11 @@ B7–B13/C8–C9/F7–F8 (live settings), then G6–G7 with a matching Foldables
 release. Run G1/G2/G5 separately with matching 4.1 UI Fixes, MoreCheckmarks,
 and Fika versions, recording the actual versions rather than reusing old ones.
 
-Return the successful `SPT-FreeSpace 1.1.1 loaded for SPT ... / EFT
+For the 1.2.0 corner option, also prioritize A10–A14 and F10 in both
+`TopLeft` and `TopRight`. Automated placement tests do not validate live native
+glyph bounds, indicator visibility, or UI-scale transformations.
+
+Return the successful `SPT-FreeSpace 1.2.0 loaded for SPT ... / EFT
 0.16.9.40743` and `Resolved item-view bind hook` log lines, any FreeSpace
 warnings/errors, and the failed matrix IDs with screenshots if applicable.
 
@@ -29,6 +33,7 @@ SPT version:
 EFT build:
 SPT-FreeSpace version:
 Display mode:
+Counter corner:
 Fika version:
 UI Fixes version:
 MoreCheckmarks version:
@@ -57,11 +62,16 @@ Use at least:
 | A2 | Open stash | Eligible player-owned container tiles show one overlay each |
 | A3 | Inspect ordinary non-container items | No overlay |
 | A4 | Close and reopen stash five times | No duplicate overlay objects or duplicated text |
-| A5 | Change UI scale/resolution if available | Overlay remains anchored inside the tile at top-left |
+| A5 | Change UI scale/resolution if available in both corner modes | Overlay remains inside the tile along the selected edge without overlapping native text/indicators |
 | A6 | Hover, click, drag, and context-click a container | Input behavior is unchanged |
 | A7 | View an untagged container | Counter uses the top-left inset |
 | A8 | Add a one-line or wrapped tag to the same container | Counter moves immediately below the visible tag without overlap |
 | A9 | Compare the counter to native item text | Counter is visibly about 2 points smaller than the previous 12-point build and remains legible |
+| A10 | Change `Counter corner` to `TopRight` and back while containers remain visible | Existing counters switch edges on the next refresh, without reopening the screen or duplicating text |
+| A11 | Use `TopRight` on containers with short/long native item names, inscriptions, and visible corner indicators | Counter moves below intersecting elements with a gap; names and indicators are unchanged and legible |
+| A12 | Add, wrap, edit, and remove a tag in both corner modes | Counter avoids the actual visible tag strip; removal restores the first clear position along the selected edge |
+| A13 | Inspect small/rotated tiles with multiple stacked text/indicator rows | Counter stays inside the tile and avoids all intersecting elements; hides rather than overlapping if there is no room |
+| A14 | Remove an obstruction or enlarge a tile after A13 | Counter returns automatically within the refresh interval without rebinding |
 
 ## B. Basic arithmetic
 
@@ -116,7 +126,7 @@ parent total grid cells
 | D4 | Open three container windows | No missing or duplicate overlays |
 | D5 | Sort an opened container | Values remain correct after sorting |
 | D6 | Close windows in different orders | No stale references, exceptions, or orphan UI |
-| D7 | In a standalone container window, inspect an untagged and tagged nested container | Both show their own values at the correct top-left/tag-relative position |
+| D7 | In a standalone container window, inspect an untagged and tagged nested container in both corner modes | Both show their own values at the selected edge, avoiding native text/indicators |
 
 ## E. Ownership filtering
 
@@ -143,6 +153,7 @@ parent total grid cells
 | F7 | Disable plugin setting | Existing overlays hide promptly |
 | F8 | Re-enable plugin setting | Existing eligible overlays return without reopening the screen |
 | F9 | Scroll tagged and untagged containers out of view and back repeatedly | Every visible eligible container regains its counter within the configured refresh interval |
+| F10 | Switch corners, then scroll/rotate/move tagged and named containers through pooled views | New and reused views keep the selected corner and recompute collision bounds without stale offsets |
 
 ## G. Compatibility
 

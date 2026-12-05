@@ -4,8 +4,42 @@
 
 - SPT: 4.1.x (automated baseline 4.1.6)
 - EFT executable file version: 0.16.9.40743
-- FreeSpace: 1.1.1
-- State: migration implemented and packaged; live-game acceptance pending. Not deployed or published.
+- FreeSpace: 1.2.0
+- State: migration implemented and packaged; 1.2.0 installed locally; live-game acceptance pending. Not published.
+
+## 1.2.0 — Counter corner option; counters missing on random containers per stash open (2026-12-03)
+
+- Report: with 8 junk boxes in the stash, a different subset shows counters on
+  every stash open; changing a box's contents makes its counter appear.
+- Probable cause (not runtime-confirmed): in 1.1.1, a single failed
+  `IsCurrentBindingLive()` check in `Refresh` called `HideAndClear()`, which
+  unregistered the overlay until EFT rebound that tile.
+- Fix: a failed check on an existing tile now hides the label, keeps binding and
+  registration, and re-checks on the next refresh; only a destroyed tile clears.
+- Debug logging now records binds, enable/disable, lost bindings with the
+  failing clause, blocked placement, and inactive overlays in the summary.
+- Ships the counter corner option below. Build 0 warnings/0 errors; tests
+  72/72. Installed locally; live acceptance pending.
+
+## Counter corner option (2026-10-18, shipped in 1.2.0)
+
+- Added `General / Counter corner`: `TopLeft` (default) or `TopRight`.
+  Setting changes refresh existing overlays without reopening inventory.
+- Placement reserves visible native tags, nonempty text glyphs, and compact
+  indicators; moves down the selected edge with a two-pixel gap. Large tile
+  backgrounds/item art are ignored. No clear in-tile space means temporarily
+  hiding the counter, not clamping it over native UI. Text overflow is clipped
+  by TMP truncation on narrow tiles.
+- Existing exact tag-field reads are retained; no new EFT patch or private
+  member dependency. Public Unity/TMP graphic geometry is transformed into
+  tile-local bounds. Per-overlay graphic/obstacle buffers are reused.
+- Release build against `D:\Tarkov-SPT-4.1\`: **0 warnings, 0 errors**.
+  Tests: **72/72 passed**, including 22 new corner-placement cases covering
+  both edges, tags/names, stacked indicators, clear gaps, constrained tiles,
+  disappearing obstructions, and invalid bounds. `git diff --check` passed.
+- No package, deployment, or version bump performed. Live Unity/EFT rendering
+  and optional-mod compatibility remain pending; run manual A5/A10–A14,
+  D7/F10 and G1–G4 in both corner modes, plus the existing scrolling checks.
 
 ## 1.1.1 — Startup version check fix (2026-09-19)
 

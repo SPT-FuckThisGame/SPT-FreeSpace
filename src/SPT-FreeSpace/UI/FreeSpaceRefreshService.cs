@@ -28,6 +28,7 @@ internal sealed class FreeSpaceRefreshService : MonoBehaviour
         _settings = settings;
         _settings.Enabled.SettingChanged += OnSettingChanged;
         _settings.DisplayMode.SettingChanged += OnSettingChanged;
+        _settings.CounterCorner.SettingChanged += OnSettingChanged;
         _settings.CountNestedContainersAsUsed.SettingChanged += OnSettingChanged;
         _settings.FullnessColorScale.SettingChanged += OnSettingChanged;
         _settings.RefreshInterval.SettingChanged += OnSettingChanged;
@@ -63,6 +64,7 @@ internal sealed class FreeSpaceRefreshService : MonoBehaviour
         _initialized = false;
         _settings.Enabled.SettingChanged -= OnSettingChanged;
         _settings.DisplayMode.SettingChanged -= OnSettingChanged;
+        _settings.CounterCorner.SettingChanged -= OnSettingChanged;
         _settings.CountNestedContainersAsUsed.SettingChanged -= OnSettingChanged;
         _settings.FullnessColorScale.SettingChanged -= OnSettingChanged;
         _settings.RefreshInterval.SettingChanged -= OnSettingChanged;
@@ -109,6 +111,7 @@ internal sealed class FreeSpaceRefreshService : MonoBehaviour
             _settings.CountNestedContainersAsUsed.Value,
             OnCapacityGuardFailure);
         int refreshed = 0;
+        int inactive = 0;
         foreach (FreeSpaceOverlay overlay in _snapshot)
         {
             if (overlay == null)
@@ -121,6 +124,7 @@ internal sealed class FreeSpaceRefreshService : MonoBehaviour
             {
                 // A pooled GridItemView may remain disabled between uses. Keep its
                 // valid binding tracked so activation cannot depend on callback order.
+                inactive++;
                 continue;
             }
 
@@ -143,8 +147,8 @@ internal sealed class FreeSpaceRefreshService : MonoBehaviour
         {
             _nextDebugSummary = unscaledNow + DebugSummaryInterval;
             Plugin.Log.LogInfo(
-                $"Refresh: {refreshed} overlays, {context.MemoCount} unique containers, " +
-                $"{elapsedMilliseconds:F2} ms.");
+                $"Refresh: {refreshed} overlays, {inactive} inactive, " +
+                $"{context.MemoCount} unique containers, {elapsedMilliseconds:F2} ms.");
         }
 
         _snapshot.Clear();

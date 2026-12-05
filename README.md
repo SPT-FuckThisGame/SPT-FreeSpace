@@ -5,7 +5,7 @@ SPT-FreeSpace is a small client-only inventory UI mod for:
 - SPT `4.1.x`
 - EFT executable file version `0.16.9.40743`
 
-Version `1.1.1` is built and automatically validated against SPT `4.1.6`.
+Version `1.2.0` is built and automatically validated against SPT `4.1.6`.
 Other 4.1 patch versions are permitted by the version policy but have not been
 individually tested. Live-game validation of this migration is pending.
 
@@ -100,9 +100,11 @@ Shown:
 - container tiles in multiple opened container windows;
 - local-player in-raid inventory when EFT uses the same verified tile path.
 
-The label sits at the top-left of the tile. When EFT shows an item tag, the
-label moves below the native tag strip's actual lower edge; otherwise it uses
-the normal top-left inset. The label uses a 10-point maximum font size.
+The label defaults to the top-left of the tile; `Counter corner` can switch it
+to the top-right. It moves down along the selected edge to avoid visible item
+names, tags, and compact indicators, using their actual bounds. If no clear
+space remains inside the tile, the counter hides until space becomes available.
+The label uses a 10-point maximum font size.
 
 Not shown:
 
@@ -120,10 +122,11 @@ The config file is generated after the first successful load.
 |---|---|---:|---|
 | General | Enabled | `true` | Show or hide existing overlays without reopening the screen. |
 | General | Display mode | `UsedTotal` | Select `UsedTotal` or `AvailableTotal`; existing overlays update on the next refresh. |
+| General | Counter corner | `TopLeft` | Select `TopLeft` or `TopRight`; existing overlays reposition without reopening the screen and avoid visible text/indicators. |
 | General | Count nested containers as used space | `true` | Count each nested container's footprint as used. Disable to remove those structural footprints from recursive total capacity. |
 | General | Fullness color scale | `false` | When enabled, color the counter green when free, yellow at half full, and red when full. The color always uses fullness, independent of display mode. |
 | General | Refresh interval | `0.25` | Seconds between refreshes; clamped to `0.10–2.00`. |
-| Diagnostics | Debug logging | `false` | Log changed item values and a refresh summary every five seconds. |
+| Diagnostics | Debug logging | `false` | Log changed item values, counter bind/enable/disable events, lost bindings, blocked placement, and a refresh summary every five seconds. |
 
 Keep debug logging off during normal play. Refreshes slower than 10 ms and
 cycle/depth guards emit throttled warnings automatically.
@@ -134,8 +137,9 @@ SPT-FreeSpace uses one postfix on the exact 40743
 `GridItemView.NewGridItemView(...)` bind/rebind method. EFT's original method
 always runs. The overlay has no raycast target, does not participate in layout,
 and does not modify existing captions, values, tags, checkmarks, or tooltips.
-It reads the exact 40743 native tag text/background references only to position
-its independent child below a visible tag.
+It reads the exact 40743 native tag text/background references and visible child
+graphics only to position its independent child clear of text and indicators.
+Large background/item-art graphics are not treated as corner indicators.
 
 Foldables integration needs no hard plugin dependency. SPT-FreeSpace
 reads the native EFT `FoldableComponent` added to compatible gear;
@@ -158,7 +162,7 @@ With a matching target installation available:
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 `
   -SptPath 'D:\Tarkov-SPT-4.1' `
-  -Version '1.1.1'
+  -Version '1.2.0'
 ```
 
 The script validates the target versions, builds with project warnings treated
@@ -167,7 +171,7 @@ its one-file layout, and writes a SHA-256 sidecar.
 
 ## Release versions
 
-The release script's `-Version` argument (default `1.1.1`) accepts a three-part
+The release script's `-Version` argument (default `1.2.0`) accepts a three-part
 version such as `1.2.3` and sets the BepInEx metadata, managed assembly/file
 versions, and ZIP filename. This checkout has no GitHub release workflow;
 tagging alone does not build or publish a release. Proprietary EFT and SPT

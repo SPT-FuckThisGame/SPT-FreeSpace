@@ -1,5 +1,21 @@
 # Source Notes and Reconnaissance Leads
 
+## Configurable counter corners (2026-10-18)
+
+`General / Counter corner` selects `TopLeft` (default) or `TopRight` and requests
+a refresh of existing overlays. Placement now reserves the visible native tag
+strip, other nonempty child TMP/legacy text, and compact child graphics. It uses
+Unity's public `GetComponentsInChildren<Graphic>`, visibility/alpha properties,
+TMP glyph bounds (rect bounds before layout), and world-to-tile transforms.
+Large non-text graphics occupying more than half the tile in both dimensions
+are treated as item art/backgrounds, except for the exact native tag background.
+No new EFT field lookup or patch target is introduced. Missing tag fields fall
+back to generic child-graphic detection rather than an unconditional inset.
+The counter moves downward along the selected edge, with clearance, and hides
+if there is no clear in-tile position. Native UI is never repositioned.
+Geometry is unit-tested; runtime visibility, UI scale, and optional-mod
+indicators still require A5/A10–A14/D7/F10/G1–G4 in the manual matrix.
+
 ## Current 4.1 migration mapping (2026-09-18)
 
 Runtime correction (2026-09-19, version 1.1.1): the game's Mono reports the
@@ -60,7 +76,7 @@ The same assembly declares these members used by the adapter and overlay:
 | `EFT.InventoryLogic.FoldableComponent` | public `bool Folded` | Folded children retain occupied footprint but contribute no nested capacity. |
 | `EFT.InventoryLogic.InventoryController` | derives via `PersonItemController` from `ItemController` | Preserve identical profile owner/controller filtering. Live screen coverage still needs testing. |
 | `EFT.UI.DragAndDrop.GridItemView` | public TMP getters `ItemInscription`, `ItemValue` | Reuse font, falling back to `ItemValue`; no font means no overlay and a throttled diagnostic. |
-| `EFT.UI.DragAndDrop.GridItemView` | `TextMeshProUGUI TagName`, `Image _tagColor` (public in the installed 4.1 references) | Retain exact-field reflection for read-only tag visibility/geometry; missing fields retain the ordinary top-left inset with a warning. |
+| `EFT.UI.DragAndDrop.GridItemView` | `TextMeshProUGUI TagName`, `Image _tagColor` (public in the installed 4.1 references) | Retain exact-field reflection for read-only tag visibility/geometry; missing fields warn and fall back to generic visible-child collision detection. |
 
 The current pooling fix remains intact: temporary disable hides without
 unregistering, enable requests refresh, and ineligible rebind/destruction

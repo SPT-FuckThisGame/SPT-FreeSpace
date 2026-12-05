@@ -11,6 +11,7 @@ internal sealed class FreeSpaceSettings
     private FreeSpaceSettings(
         ConfigEntry<bool> enabled,
         ConfigEntry<CapacityDisplayMode> displayMode,
+        ConfigEntry<CounterCorner> counterCorner,
         ConfigEntry<bool> countNestedContainersAsUsed,
         ConfigEntry<bool> fullnessColorScale,
         ConfigEntry<float> refreshInterval,
@@ -18,6 +19,7 @@ internal sealed class FreeSpaceSettings
     {
         Enabled = enabled;
         DisplayMode = displayMode;
+        CounterCorner = counterCorner;
         CountNestedContainersAsUsed = countNestedContainersAsUsed;
         FullnessColorScale = fullnessColorScale;
         RefreshInterval = refreshInterval;
@@ -27,6 +29,8 @@ internal sealed class FreeSpaceSettings
     internal ConfigEntry<bool> Enabled { get; }
 
     internal ConfigEntry<CapacityDisplayMode> DisplayMode { get; }
+
+    internal ConfigEntry<CounterCorner> CounterCorner { get; }
 
     internal ConfigEntry<bool> CountNestedContainersAsUsed { get; }
 
@@ -51,6 +55,12 @@ internal sealed class FreeSpaceSettings
                 "Show used or available recursive capacity before the total."),
             config.Bind(
                 "General",
+                "Counter corner",
+                Configuration.CounterCorner.TopLeft,
+                "Place the counter at TopLeft or TopRight. Move below visible item " +
+                "text and indicators when needed; hide if no unobstructed space remains."),
+            config.Bind(
+                "General",
                 "Count nested containers as used space",
                 true,
                 "Count each nested container's footprint as used capacity. " +
@@ -73,7 +83,7 @@ internal sealed class FreeSpaceSettings
                 "Diagnostics",
                 "Debug logging",
                 false,
-                "Log changed item results and periodic refresh timing diagnostics."));
+                "Log changed item results, counter lifecycle events, and periodic refresh timing diagnostics."));
     }
 
     internal static float ClampRefreshInterval(float value)

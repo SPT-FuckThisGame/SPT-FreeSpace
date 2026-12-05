@@ -114,7 +114,7 @@ internal static class FreeSpaceOverlayFactory
         label.fontSizeMax = 10f;
         label.alignment = TextAlignmentOptions.TopLeft;
         label.enableWordWrapping = false;
-        label.overflowMode = TextOverflowModes.Overflow;
+        label.overflowMode = TextOverflowModes.Truncate;
         label.richText = false;
         label.raycastTarget = false;
         label.color = Color.white;
@@ -154,8 +154,8 @@ internal static class FreeSpaceOverlayFactory
             _missingTagFieldsLogged = true;
             Plugin.ThrottledLog.Warning(
                 "missing-native-tag-fields",
-                "The exact EFT item-tag fields were not found; counters will use the " +
-                "normal top-left inset.");
+                "The exact EFT item-tag fields were not found; counters will use " +
+                "visible child graphics for collision avoidance.");
         }
 
         return null;

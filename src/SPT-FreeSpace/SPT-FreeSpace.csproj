@@ -7,7 +7,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>SPT-FreeSpace</AssemblyName>
     <RootNamespace>SPTFreeSpace</RootNamespace>
-    <ModVersion Condition="'$(ModVersion)' == ''">1.1.1</ModVersion>
+    <ModVersion Condition="'$(ModVersion)' == ''">1.2.0</ModVersion>
     <Version>$(ModVersion)</Version>
     <AssemblyVersion>$(ModVersion).0</AssemblyVersion>
     <FileVersion>$(ModVersion).0</FileVersion>
